@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OW Setup Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><span>OW Setup Lab</span></div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <a role="tab" href="#setup" data-view="setup">Desk &amp; chair</a>
+    <a role="tab" href="#aim" data-view="aim">Aim warmup</a>
+    <a role="tab" href="#reaction" data-view="reaction">Reaction time</a>
+  </nav>
+  <div class="unit-switch" role="group" aria-label="Units">
+    <button type="button" data-units="metric">cm / kg</button>
+    <button type="button" data-units="imperial">in / lb</button>
+  </div>
+</header>
+
+<!-- ============================== SETUP ============================== -->
+<main id="view-setup" class="view" hidden>
+  <section class="setup">
+    <form class="inputs" id="inputs" autocomplete="off">
+      <h1>Fit your station to your body</h1>
+      <p class="lede">Enter your measurements. The wireframe re-poses as you type, and every number below updates with it.</p>
+
+      <fieldset>
+        <legend>Body</legend>
+        <label class="row"><span>Height</span><span class="field"><input id="in-height" type="number" step="0.5" inputmode="decimal"><i data-u="len"></i></span></label>
+        <label class="row"><span>Weight</span><span class="field"><input id="in-weight" type="number" step="0.5" inputmode="decimal"><i data-u="mass"></i></span></label>
+        <div class="row meas">
+          <label for="in-inseam">Leg length <small>inseam: floor to crotch, barefoot</small></label>
+          <span class="field"><input id="in-inseam" type="number" step="0.5" inputmode="decimal"><i data-u="len"></i></span>
+          <label class="auto"><input type="checkbox" id="auto-inseam"> estimate</label>
+        </div>
+        <div class="row meas">
+          <label for="in-torso">Torso length <small>sitting upright: seat to top of shoulder</small></label>
+          <span class="field"><input id="in-torso" type="number" step="0.5" inputmode="decimal"><i data-u="len"></i></span>
+          <label class="auto"><input type="checkbox" id="auto-torso"> estimate</label>
+        </div>
+        <div class="row meas">
+          <label for="in-arm">Arm length <small>top of shoulder to wrist crease, arm straight</small></label>
+          <span class="field"><input id="in-arm" type="number" step="0.5" inputmode="decimal"><i data-u="len"></i></span>
+          <label class="auto"><input type="checkbox" id="auto-arm"> estimate</label>
+        </div>
+        <label class="row"><span>Shoe sole</span><span class="field"><input id="in-shoe" type="number" step="0.5" min="0" inputmode="decimal"><i data-u="len"></i></span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>How you play</legend>
+        <div class="seg" role="radiogroup" aria-label="Aim style" data-name="style">
+          <button type="button" data-v="arm">Arm aim</button><button type="button" data-v="hybrid">Hybrid</button><button type="button" data-v="wrist">Wrist aim</button>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Posture" data-name="posture">
+          <button type="button" data-v="forward">Lean in</button><button type="button" data-v="upright">Upright</button><button type="button" data-v="recline">Reclined</button>
+        </div>
+        <label class="row"><span>OW sensitivity</span><span class="field"><input id="in-sens" type="number" step="0.01" min="0.1" inputmode="decimal"></span></label>
+        <label class="row"><span>Mouse DPI</span><span class="field"><input id="in-dpi" type="number" step="50" min="100" inputmode="numeric"></span></label>
+        <p class="hint" id="edpi-line"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Gear</legend>
+        <label class="row"><span>Monitor</span><span class="field"><input id="in-monitor" type="number" step="0.5" min="13" max="49" inputmode="decimal"><i>in</i></span></label>
+        <label class="row"><span>Aspect ratio</span>
+          <select id="in-aspect"><option value="16:9">16:9</option><option value="16:10">16:10</option><option value="21:9">21:9 ultrawide</option></select></label>
+        <label class="row"><span>Keyboard</span>
+          <select id="in-kb"><option value="full">Full size</option><option value="tkl">TKL (87%)</option><option value="75">75%</option><option value="60">60%</option></select></label>
+        <label class="row"><span>Eye line at</span>
+          <select id="in-eyeline"><option value="top">Top edge of screen</option><option value="third">Upper third</option><option value="center">Crosshair (center)</option></select></label>
+        <label class="row slider"><span>Screen fills <b id="angle-out"></b> of view</span>
+          <input id="in-angle" type="range" min="36" max="60" step="1"></label>
+        <div class="seg" role="radiogroup" aria-label="Desk" data-name="deskMode">
+          <button type="button" data-v="adjustable">Adjustable desk</button><button type="button" data-v="fixed">Fixed desk</button>
+        </div>
+        <label class="row" id="fixed-row"><span>My desk height</span><span class="field"><input id="in-fixed" type="number" step="0.5" inputmode="decimal"><i data-u="len"></i></span></label>
+      </fieldset>
+      <div class="form-actions">
+        <button type="button" id="btn-reset" class="ghost">Reset</button>
+        <button type="button" id="btn-copy" class="ghost">Copy my numbers</button>
+        <span id="copy-status" role="status"></span>
+      </div>
+    </form>
+
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <div class="stage-tools">
+          <div class="seg small" data-name="view">
+            <button type="button" data-v="iso">3/4</button><button type="button" data-v="side">Side</button><button type="button" data-v="behind">Behind</button><button type="button" data-v="top">Top</button>
+          </div>
+          <div class="tools-right">
+            <div class="seg small" data-name="render" role="radiogroup" aria-label="Look">
+              <button type="button" data-v="solid">Solid</button><button type="button" data-v="xray">X-ray</button><button type="button" data-v="wire">Wire</button>
+            </div>
+            <label class="toggle"><input type="checkbox" id="toggle-dims" checked> Dimensions</label>
+          </div>
+        </div>
+        <p class="stage-note">Drag to orbit · scroll to zoom</p>
+      </div>
+      <div class="headline" id="headline"></div>
+    </div>
+  </section>
+
+  <section class="results">
+    <div class="warnings" id="warnings" role="status"></div>
+    <div class="cards" id="cards"></div>
+    <details class="method">
+      <summary>How these numbers are worked out</summary>
+      <ul>
+        <li><b>Seat</b> sits at your popliteal height (floor to the crease behind the knee) plus shoe sole, minus 1 cm, so the seat front never presses your thighs. Feet flat, knees around 95–105°.</li>
+        <li><b>Desk</b> meets your forearm when the upper arm hangs 10–22° forward (more for arm aimers). That puts the mousepad surface just under the elbow, so the forearm rests without lifting the shoulder.</li>
+        <li><b>Desk edge</b> lands partway along the forearm: near the elbow for arm aimers so the whole forearm glides on the desk, near the wrist for wrist aimers so the wrist can anchor.</li>
+        <li><b>Hands</b> sit roughly in front of each shoulder joint. Arm aimers push the mouse further out to free the swing.</li>
+        <li><b>Keyboard angle</b> is the smallest rotation (pivoting on WASD) that keeps the keyboard out of the mouse's path for a 180° turn at your cm/360. Overwatch yaw is 0.0066° per count.</li>
+        <li><b>Monitor distance</b> makes the screen fill the chosen horizontal angle (about 48° keeps the whole HUD readable without moving your eyes). Height follows your eye line choice. Tilt keeps the panel square to your line of sight.</li>
+        <li>Unmeasured lengths are estimated from height with population averages (Drillis &amp; Contini; ANSUR II seated data). Soft-tissue sizes scale with BMI. Treat results as a starting point and adjust 1–2 cm by feel.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<!-- ============================== AIM ============================== -->
+<main id="view-aim" class="view" hidden>
+  <section class="aim">
+    <div class="aim-stage" id="aim-stage">
+      <canvas id="aim-canvas"></canvas>
+      <div class="crosshair" id="crosshair" aria-hidden="true"></div>
+      <div class="hud" id="aim-hud" hidden>
+        <div><span class="k">Drill</span><b id="hud-drill"></b></div>
+        <div><span class="k">Time</span><b id="hud-time"></b></div>
+        <div><span class="k" id="hud-score-k">Score</span><b id="hud-score"></b></div>
+        <div><span class="k">Accuracy</span><b id="hud-acc"></b></div>
+      </div>
+      <div class="aim-overlay" id="aim-overlay">
+        <div class="aim-menu" id="aim-menu">
+          <h2>Two-minute warmup</h2>
+          <p>Four 30-second drills in the order that wakes your aim up: smooth tracking first, then big flicks, small flicks and reaction flicks. Your Overwatch sensitivity is matched 1:1 with 103° FOV.</p>
+          <button type="button" class="primary" data-drill="warmup">Start warmup</button>
+          <div class="drill-list">
+            <button type="button" data-drill="track"><b>Track</b><span>Strafing target, hold fire</span></button>
+            <button type="button" data-drill="flick"><b>Flick</b><span>Three targets, clear fast</span></button>
+            <button type="button" data-drill="micro"><b>Micro</b><span>Small targets, close together</span></button>
+            <button type="button" data-drill="react"><b>Reflex</b><span>Pop-up target, hit it fast</span></button>
+          </div>
+        </div>
+        <div class="aim-summary" id="aim-summary" hidden></div>
+      </div>
+    </div>
+    <aside class="aim-side">
+      <h2>Sensitivity</h2>
+      <label class="row"><span>OW sensitivity</span><span class="field"><input id="aim-sens" type="number" step="0.01" min="0.1" inputmode="decimal"></span></label>
+      <label class="row"><span>Mouse DPI</span><span class="field"><input id="aim-dpi" type="number" step="50" min="100" inputmode="numeric"></span></label>
+      <p class="hint" id="aim-cm360"></p>
+      <label class="toggle"><input type="checkbox" id="aim-raw" checked> Raw input (skip OS acceleration)</label>
+      <label class="row slider"><span>Calibration <b id="aim-cal-out"></b></span><input id="aim-cal" type="range" min="0.25" max="4" step="0.05"></label>
+      <p class="hint">Raw input reads mouse counts directly in Chromium browsers, which matches the game. If turns feel off (other browsers, or OS pointer speed not at default), nudge calibration until moving the mouse your cm/360 distance turns you exactly once.</p>
+      <h2>Crosshair</h2>
+      <div class="seg small" data-name="xhair"><button type="button" data-v="dot">Dot</button><button type="button" data-v="cross">Cross</button><button type="button" data-v="circle">Circle</button></div>
+      <label class="toggle"><input type="checkbox" id="aim-sound" checked> Hit sounds</label>
+      <h2>Personal bests</h2>
+      <div id="aim-bests" class="bests"></div>
+      <p class="hint">Click the arena to lock the mouse. Esc pauses. If the browser refuses mouse lock, drills fall back to aiming with the cursor.</p>
+    </aside>
+  </section>
+</main>
+
+<!-- ============================== REACTION ============================== -->
+<main id="view-reaction" class="view" hidden>
+  <section class="react">
+    <div class="react-pad" id="react-pad" tabindex="0" role="button" aria-live="polite">
+      <div class="react-msg"><b id="react-big">Click to start</b><span id="react-small">Click or press Space when the screen turns green.</span></div>
+    </div>
+    <aside class="react-side">
+      <div class="seg" data-name="rmode" role="radiogroup" aria-label="Mode">
+        <button type="button" data-v="visual">Visual</button><button type="button" data-v="choice">Go / no-go</button><button type="button" data-v="audio">Audio</button>
+      </div>
+      <p class="hint" id="rmode-hint"></p>
+      <div class="stats" id="react-stats"></div>
+      <div class="fig" id="react-fig"><svg id="react-svg" role="img" aria-label="Reaction times this session"></svg></div>
+      <h2>History</h2>
+      <div class="fig small" id="react-hist-fig"><svg id="react-hist" role="img" aria-label="Session averages over time"></svg></div>
+      <div class="form-actions"><button type="button" class="ghost" id="react-reset">New session</button><button type="button" class="ghost" id="react-clear">Clear history</button></div>
+      <p class="hint">Typical simple visual reaction for a mouse click is 200–280 ms. Your result includes your monitor, mouse and browser latency (often 10–40 ms), so compare yourself against yourself.</p>
+    </aside>
+  </section>
+</main>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
