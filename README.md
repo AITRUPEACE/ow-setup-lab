@@ -1,5 +1,7 @@
 # OW Setup Lab
 
+Live: https://aitrupeace.github.io/ow-setup-lab/
+
 A single-page tool for Overwatch players:
 
 1. **Desk & chair calculator.** Enter height, weight, inseam, seated shoulder height and arm length (or let it estimate them from height). It works out seat height, desk height, armrest height, footrest (for fixed desks), monitor distance/height/tilt, keyboard and mouse distance from the desk edge, hand separation, the keyboard angle that keeps the mouse's 180° swing clear at your cm/360, mousepad size, and joint-angle checks. A three.js wireframe of your body re-poses live (3/4, side, behind and top views, with dimension callouts).
@@ -22,3 +24,5 @@ Code map:
 - `src/ergo/ui.ts`: calculator form, results cards
 - `src/aim/aim.ts`: aim drills
 - `src/reaction/reaction.ts`: reaction trainer
+
+Deploys: every push to `main` runs `.github/workflows/pages.yml`, which builds and publishes `dist/` to the `gh-pages` branch served by GitHub Pages.
