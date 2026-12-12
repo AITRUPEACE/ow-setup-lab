@@ -56,7 +56,7 @@ export const DEFAULT_INPUTS: Inputs = {
   monitorIn: 24.5,
   aspect: '16:9',
   eyeLine: 'top',
-  screenAngle: 48,
+  screenAngle: 46,
   sens: 5,
   dpi: 800,
   kb: 'tkl',
@@ -64,6 +64,40 @@ export const DEFAULT_INPUTS: Inputs = {
   fixedDesk: 74,
   deskThickness: 2.5,
 };
+
+/**
+ * Best-practice bundles. A preset sets posture and screen placement only;
+ * body measurements, aim style, sensitivity and gear stay as entered.
+ */
+export interface Preset {
+  id: 'ergonomic' | 'competitive' | 'long';
+  name: string;
+  blurb: string;
+  values: Pick<Inputs, 'posture' | 'eyeLine' | 'screenAngle'>;
+}
+export const PRESETS: Preset[] = [
+  {
+    id: 'ergonomic',
+    name: 'Ergonomic standard',
+    blurb: 'Office ergonomics guidance (ISO 9241-5, BIFMA): sit upright against the backrest, forearms level, top of the screen at eye level.',
+    values: { posture: 'upright', eyeLine: 'top', screenAngle: 46 },
+  },
+  {
+    id: 'competitive',
+    name: 'Competitive',
+    blurb: 'Esports style: lean in from the hips and pull the screen a little nearer so targets read bigger, top edge still at eye level. Best for ranked and scrims.',
+    values: { posture: 'forward', eyeLine: 'top', screenAngle: 52 },
+  },
+  {
+    id: 'long',
+    name: 'Long sessions',
+    blurb: 'Reclined against the backrest, screen top at eye level and set further back. Eases neck and eye strain over hours of play.',
+    values: { posture: 'recline', eyeLine: 'top', screenAngle: 42 },
+  },
+];
+export function matchPreset(i: Inputs): Preset | null {
+  return PRESETS.find((p) => p.values.posture === i.posture && p.values.eyeLine === i.eyeLine && p.values.screenAngle === i.screenAngle) ?? null;
+}
 
 /** Population-average estimates from standing height. */
 export function estimateFromHeight(h: number) {
@@ -386,9 +420,14 @@ export function compute(i: Inputs, fmtCm: (cm: number) => string = defaultFmt): 
   // abdomen front moves with lean a little
   const abdomenZ = b.abdomenFront + Math.sin(rad(lean)) * 0.12 * H;
   const chestToEdge = deskEdgeZ - abdomenZ;
-  if (chestToEdge < 4) warnings.push(chestToEdge <= 0.5
-    ? 'At this arm position your stomach reaches the desk edge. Try hybrid aim, which moves the desk edge forward along your forearm, or recline a little.'
-    : `Only ${fmtCm(chestToEdge)} between your stomach and the desk edge. Hybrid aim or a slight recline gives more room.`);
+  if (chestToEdge < 3) {
+    const tip = i.style === 'arm'
+      ? 'Hybrid aim moves the desk edge further along your forearm and frees room.'
+      : 'Sit a touch more upright or angle the chair slightly toward the mouse side for room.';
+    warnings.push(chestToEdge <= 0.5
+      ? `At this arm position your stomach reaches the desk edge. ${tip}`
+      : `Only ${fmtCm(chestToEdge)} between your stomach and the desk edge. ${tip}`);
+  }
 
   // ---------- sensitivity & mouse space ----------
   const cm360 = cmPer360(i.sens, i.dpi);

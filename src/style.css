@@ -201,3 +201,56 @@ table.sum em { font-style: normal; font-size: 11px; color: var(--orange-ink); ba
   .dim { font-size: 11px; padding: 3px 5px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* ---------- quick setup + presets ---------- */
+legend small { color: var(--mute); font: 500 12px/1 Inter, sans-serif; margin-left: 4px; }
+fieldset.quick { border-color: rgba(255, 156, 26, .45); background: linear-gradient(180deg, rgba(255, 156, 26, .07), var(--panel) 60%); }
+.quick .row input { font-size: 20px; font-weight: 600; }
+.presets { display: grid; gap: 8px; margin-top: 8px; }
+.preset { display: grid; gap: 3px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; cursor: pointer; min-height: 44px; }
+.preset:hover { border-color: var(--mute); }
+.preset b { font: 700 17px/1.1 var(--head); color: var(--ink); }
+.preset span { font-size: 12.5px; color: var(--mute); line-height: 1.35; }
+.preset.on { border-color: var(--orange); box-shadow: inset 3px 0 0 var(--orange); }
+.preset.on b { color: var(--orange); }
+.preset em { font-style: normal; font-size: 12.5px; color: var(--cyan); }
+
+/* ---------- height chart ---------- */
+.hchart { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.hchart-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 8px; }
+.hchart-head h2 { margin: 0; color: var(--cyan); font-size: 20px; }
+.hchart-head .hint { margin: 0; }
+.htable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.htable th, .htable td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.htable th { color: var(--mute); font-weight: 500; font-size: 13px; }
+.htable th:first-child, .htable td:first-child { text-align: left; }
+.htable tbody tr { cursor: pointer; }
+.htable tbody tr:hover { background: var(--panel2); }
+.htable tr.you { background: rgba(255, 156, 26, .12); }
+.htable tr.you td:first-child { color: var(--orange); font-weight: 700; }
+.htable tr.you td:first-child::after { content: ' you'; font-size: 11px; font-weight: 600; }
+
+/* ---------- setup guide ---------- */
+.guide { margin: 0 0 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.guide-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 6px; }
+.guide-head h2 { margin: 0; color: var(--orange); font-size: 24px; }
+.guide-head .hint { margin: 0; flex: 1 1 260px; }
+.guide-progress { font: 700 16px/1 var(--head); color: var(--cyan); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; counter-reset: step; }
+.step { counter-increment: step; position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 12px 52px; }
+.step::before { content: counter(step); position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 16px/1 var(--head); background: var(--panel2); color: var(--ink); }
+.step.done { border-color: rgba(53, 208, 127, .5); }
+.step.done::before { content: '✓'; background: var(--good); color: #04170b; }
+.step h3 { font-size: 18px; margin: 3px 0 4px; }
+.step h3 b { color: var(--orange); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.step p { margin: 4px 0; font-size: 14px; color: #c7d3df; }
+.step .check { color: var(--ink); }
+.step .check::before { content: 'Check: '; color: var(--cyan); font-weight: 600; }
+.step .fix { color: var(--mute); font-size: 13px; }
+.step .fix::before { content: 'If not: '; font-weight: 600; }
+.step-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.step-actions label { display: flex; gap: 6px; align-items: center; font-size: 13.5px; cursor: pointer; min-height: 32px; }
+.step-actions button { background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; font-size: 13px; cursor: pointer; min-height: 32px; }
+.step-actions button:hover { border-color: var(--mute); }
+.scroll { overflow-x: auto; }
+@media (max-width: 600px) { .htable th, .htable td { padding: 6px 6px; font-size: 13px; } }

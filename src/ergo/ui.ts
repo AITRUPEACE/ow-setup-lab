@@ -1,6 +1,7 @@
-import { compute, cmPer360, DEFAULT_INPUTS, estimateFromHeight, type Inputs, type Layout } from './model';
+import { compute, cmPer360, DEFAULT_INPUTS, estimateFromHeight, PRESETS, matchPreset, type Inputs, type Layout } from './model';
 import { StationScene, type ViewName, type RenderMode } from './scene';
 import { load, save, prefs, setSens, onSens, onUnits, toDisp, fromDisp, massToDisp, massFromDisp, lenUnit, massUnit, fmtLen } from '../store';
+import { renderGuide, initGuide } from './guide';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -128,6 +129,39 @@ export function initSetup() {
   syncSeg('view', 'iso');
   $<HTMLInputElement>('toggle-dims').addEventListener('change', (e) => scene?.setDimsVisible((e.target as HTMLInputElement).checked));
 
+  // -------- presets --------
+  const presetBox = $('presets');
+  presetBox.innerHTML = PRESETS.map((p) => `<button type="button" class="preset" data-preset="${p.id}" role="radio"><b>${p.name}</b><span>${p.blurb}</span></button>`).join('');
+  presetBox.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-preset]');
+    const p = PRESETS.find((x) => x.id === b?.dataset.preset);
+    if (!p) return;
+    Object.assign(state, p.values);
+    update(true);
+  });
+  const syncPreset = () => {
+    const cur = matchPreset(state);
+    presetBox.querySelectorAll<HTMLElement>('[data-preset]').forEach((b) => {
+      const on = b.dataset.preset === cur?.id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    $('preset-note').textContent = cur
+      ? 'Presets set posture and screen placement. Your aim style, sensitivity and gear stay as you set them.'
+      : 'Custom: you changed posture or screen placement below. Pick a preset to go back to a best-practice setup.';
+  };
+
+  // -------- height chart --------
+  $('htable').addEventListener('click', (e) => {
+    const tr = (e.target as HTMLElement).closest<HTMLElement>('tr[data-h]');
+    if (!tr) return;
+    state.height = parseFloat(tr.dataset.h!);
+    update(true);
+    $<HTMLInputElement>('in-height').focus();
+  });
+
+  initGuide((v) => { ensureScene()?.setView(v); syncSeg('view', v); });
+
   $('btn-reset').addEventListener('click', () => {
     state = { ...DEFAULT_INPUTS, sens: prefs.sens, dpi: prefs.dpi };
     update(true);
@@ -149,6 +183,7 @@ export function initSetup() {
     if (refill) fillFields();
     $('edpi-line').textContent = `eDPI ${Math.round(state.sens * state.dpi)} · ${cmPer360(state.sens, state.dpi).toFixed(1)} cm per 360°`;
     $('fixed-row').hidden = state.deskMode !== 'fixed';
+    syncPreset();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(render);
   }
@@ -159,6 +194,8 @@ export function initSetup() {
     sc?.setFormatter((cm) => fmtLen(cm));
     sc?.update(layout);
     renderResults(layout);
+    renderChart(state);
+    renderGuide(layout, state);
   }
 
   fillFields();
@@ -267,6 +304,34 @@ function renderResults(L: Layout) {
   ];
   $('cards').innerHTML = groups.map((g) => `
     <article class="card"><h3>${g.title}</h3><dl>${g.rows.map(([k, v, n]) => `<div><dt>${k}</dt><dd>${v}</dd>${n ? `<p>${n}</p>` : ''}</div>`).join('')}</dl></article>`).join('');
+}
+
+/** ft′in″ in imperial, cm in metric. */
+export function fmtHeight(cm: number) {
+  if (prefs.units === 'metric') return `${Math.round(cm)} cm`;
+  const inches = Math.round(cm / 2.54);
+  return `${Math.floor(inches / 12)}′${inches % 12}″`;
+}
+
+function renderChart(state: Inputs) {
+  const bmi = state.weight / (state.height / 100) ** 2;
+  const grid = prefs.units === 'metric'
+    ? Array.from({ length: 11 }, (_, i) => 150 + i * 5)
+    : Array.from({ length: 11 }, (_, i) => (59 + i * 2) * 2.54);
+  const rows = grid.map((h) => ({ h, you: false, inp: { ...state, height: h, weight: bmi * (h / 100) ** 2, autoInseam: true, autoTorso: true, autoArm: true, deskMode: 'adjustable' as const } }));
+  // the user's own row uses their real measurements
+  const mine = { h: state.height, you: true, inp: { ...state, deskMode: 'adjustable' as const } };
+  const near = rows.reduce((a, r) => (Math.abs(r.h - state.height) < Math.abs(a.h - state.height) ? r : a), rows[0]);
+  if (Math.abs(near.h - state.height) < 0.6) { near.you = true; near.inp = mine.inp; } else rows.push(mine);
+  rows.sort((a, b) => a.h - b.h);
+  const f = (cm: number) => fmtLen(cm, prefs.units === 'metric' ? 0 : 1);
+  const body = rows.map(({ h, you, inp }) => {
+    const r = compute(inp).results;
+    return `<tr data-h="${h.toFixed(1)}"${you ? ' class="you"' : ''}><td>${fmtHeight(h)}</td><td>${f(r.seatHeight)}</td><td>${f(r.deskHeight)}</td><td>${f(r.armrestHeight)}</td><td>${f(r.eyeHeight)}</td><td>${f(r.eyeHeight + r.screenTopVsEye)}</td></tr>`;
+  }).join('');
+  $('htable').innerHTML = `<thead><tr><th>Body height</th><th>Seat</th><th>Desk</th><th>Armrests</th><th>Eyes</th><th>Screen top</th></tr></thead><tbody>${body}</tbody>`;
+  const p = matchPreset(state);
+  $('hchart-note').textContent = `All heights from the floor, for the ${p ? p.name : 'custom'} setup, ${state.style === 'arm' ? 'arm' : state.style === 'wrist' ? 'wrist' : 'hybrid'} aim and an adjustable desk. Other rows use average proportions at your build. Click a row to try that height.`;
 }
 
 function summaryText(L: Layout) {

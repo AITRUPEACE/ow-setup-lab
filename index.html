@@ -27,11 +27,17 @@
   <section class="setup">
     <form class="inputs" id="inputs" autocomplete="off">
       <h1>Fit your station to your body</h1>
-      <p class="lede">Enter your measurements. The wireframe re-poses as you type, and every number below updates with it.</p>
+      <p class="lede">Start with your height and a preset. Add your own measurements below if you have them; the model re-poses as you type.</p>
+
+      <fieldset class="quick">
+        <legend>Quick setup</legend>
+        <label class="row"><span>Your height</span><span class="field"><input id="in-height" type="number" step="0.5" inputmode="decimal"><i data-u="len"></i></span></label>
+        <div class="presets" id="presets" role="radiogroup" aria-label="Preset"></div>
+        <p class="hint" id="preset-note"></p>
+      </fieldset>
 
       <fieldset>
-        <legend>Body</legend>
-        <label class="row"><span>Height</span><span class="field"><input id="in-height" type="number" step="0.5" inputmode="decimal"><i data-u="len"></i></span></label>
+        <legend>Body details <small>optional</small></legend>
         <label class="row"><span>Weight</span><span class="field"><input id="in-weight" type="number" step="0.5" inputmode="decimal"><i data-u="mass"></i></span></label>
         <div class="row meas">
           <label for="in-inseam">Leg length <small>inseam: floor to crotch, barefoot</small></label>
@@ -108,7 +114,23 @@
 
   <section class="results">
     <div class="warnings" id="warnings" role="status"></div>
+    <section class="guide" id="guide">
+      <div class="guide-head">
+        <h2>Setup guide</h2>
+        <p class="hint">Do these in order with a tape measure. Each step has a quick check so you know it’s right.</p>
+        <span class="guide-progress" id="guide-progress"></span>
+        <button type="button" class="ghost" id="guide-reset">Start over</button>
+      </div>
+      <ol class="steps" id="steps"></ol>
+    </section>
     <div class="cards" id="cards"></div>
+    <section class="hchart">
+      <div class="hchart-head">
+        <h2>Heights by body height</h2>
+        <p class="hint" id="hchart-note"></p>
+      </div>
+      <div class="scroll"><table class="htable" id="htable"></table></div>
+    </section>
     <details class="method">
       <summary>How these numbers are worked out</summary>
       <ul>
