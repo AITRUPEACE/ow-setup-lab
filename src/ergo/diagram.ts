@@ -3,7 +3,7 @@
 //   side:  looking at the player's right side (forward → right)
 //   top:   looking down (player's right → right, forward → up)
 //   back:  standing behind the player (player's right → right)
-import type { Layout, Vec3 } from './model';
+import { type Layout, type Vec3, add, sub, scale, solveTwoBone } from './model';
 import { fmtLen } from '../store';
 
 type Proj = (p: Vec3) => [number, number];
@@ -14,54 +14,260 @@ const v = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 const n = (x: number) => x.toFixed(1);
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+interface El { tag: string; a: Record<string, string>; text?: string }
+
 class Svg {
-  parts: string[] = [];
+  els: El[] = [];
   minX = Infinity; minY = Infinity; maxX = -Infinity; maxY = -Infinity;
+  pad = 8;
+  label = '';
   constructor(public P: Proj) {}
   fit(...ps: Vec3[]) { for (const p of ps) { const [x, y] = this.P(p); this.minX = Math.min(this.minX, x); this.maxX = Math.max(this.maxX, x); this.minY = Math.min(this.minY, y); this.maxY = Math.max(this.maxY, y); } }
+  private push(tag: string, a: Record<string, string | number>, text?: string) {
+    const out: Record<string, string> = {};
+    for (const k in a) out[k] = typeof a[k] === 'number' ? n(a[k] as number) : (a[k] as string);
+    this.els.push({ tag, a: out, text });
+  }
   line(a: Vec3, b: Vec3, cls: string, w?: number) {
     const [x1, y1] = this.P(a), [x2, y2] = this.P(b);
-    this.parts.push(`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" class="${cls}"${w ? ` stroke-width="${n(w)}"` : ''}/>`);
+    this.push('line', { x1, y1, x2, y2, class: cls, ...(w ? { 'stroke-width': w } : {}) });
   }
   poly(ps: Vec3[], cls: string) {
-    this.parts.push(`<polygon points="${ps.map((p) => this.P(p).map(n).join(',')).join(' ')}" class="${cls}"/>`);
+    this.push('polygon', { points: ps.map((p) => this.P(p).map(n).join(',')).join(' '), class: cls });
   }
   circle(c: Vec3, r: number, cls: string) {
     const [x, y] = this.P(c);
-    this.parts.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" class="${cls}"/>`);
+    this.push('circle', { cx: x, cy: y, r, class: cls });
   }
-  text(at: Vec3, s: string, cls = 'lbl', anchor: 'start' | 'middle' | 'end' = 'middle', dx = 0, dy = 0) {
+  ellipse(c: Vec3, rx: number, ry: number, cls: string) {
+    const [x, y] = this.P(c);
+    this.push('ellipse', { cx: x, cy: y, rx, ry, class: cls });
+  }
+  text(at: Vec3, str: string, cls = 'lbl', anchor: 'start' | 'middle' | 'end' = 'middle', dx = 0, dy = 0) {
     const [x, y] = this.P(at);
-    this.parts.push(`<text x="${n(x + dx)}" y="${n(y + dy)}" text-anchor="${anchor}" class="${cls}">${esc(s)}</text>`);
+    this.push('text', { x: x + dx, y: y + dy, 'text-anchor': anchor, class: cls }, str);
   }
   /** Dimension line with end ticks and a label beside its middle. */
   dim(a: Vec3, b: Vec3, label: string, anchor: 'start' | 'middle' | 'end' = 'start', dx = 3, dy = 0) {
     const [x1, y1] = this.P(a), [x2, y2] = this.P(b);
     const vert = Math.abs(x2 - x1) < Math.abs(y2 - y1);
     const t = 2.6;
-    this.parts.push(`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" class="dim"/>`);
+    this.push('line', { x1, y1, x2, y2, class: 'dim' });
     for (const [x, y] of [[x1, y1], [x2, y2]]) {
-      this.parts.push(vert
-        ? `<line x1="${n(x - t)}" y1="${n(y)}" x2="${n(x + t)}" y2="${n(y)}" class="dim"/>`
-        : `<line x1="${n(x)}" y1="${n(y - t)}" x2="${n(x)}" y2="${n(y + t)}" class="dim"/>`);
+      this.push('line', vert ? { x1: x - t, y1: y, x2: x + t, y2: y, class: 'dim' } : { x1: x, y1: y - t, x2: x, y2: y + t, class: 'dim' });
     }
-    this.parts.push(`<text x="${n((x1 + x2) / 2 + dx)}" y="${n((y1 + y2) / 2 + dy + 2.6)}" text-anchor="${anchor}" class="lbl hi">${esc(label)}</text>`);
+    this.push('text', { x: (x1 + x2) / 2 + dx, y: (y1 + y2) / 2 + dy + 2.6, 'text-anchor': anchor, class: 'lbl hi' }, label);
   }
-  render(pad: number, label: string) {
-    const x = this.minX - pad, y = this.minY - pad, w = this.maxX - this.minX + pad * 2, h = this.maxY - this.minY + pad * 2;
-    // font size in view units so labels render about 11px whether the drawing is width- or height-limited
-    const fs = 11 * Math.max(w / 380, h / 210);
-    return `<svg viewBox="${n(x)} ${n(y)} ${n(w)} ${n(h)}" role="img" aria-label="${esc(label)}" class="posture" style="--fs:${n(fs)}px">${this.parts.join('')}</svg>`;
+}
+
+const attrs = (a: Record<string, string>) => Object.entries(a).map(([k, val]) => ` ${k}="${esc(val)}"`).join('');
+const elStr = (e: El, inner = '') => (e.tag === 'text' ? `<text${attrs(e.a)}>${esc(e.text ?? '')}${inner}</text>` : `<${e.tag}${attrs(e.a)}>${inner}</${e.tag}>`);
+
+// One loop: hold wrong, ease to right, hold right, ease back.
+const DUR = '6s';
+const KEY_TIMES = '0;0.28;0.42;0.86;1';
+const SPLINES = '0 0 1 1;.45 0 .2 1;0 0 1 1;.45 0 .2 1';
+const morph = (attr: string, w: string, r: string) =>
+  `<animate attributeName="${attr}" dur="${DUR}" repeatCount="indefinite" calcMode="spline" keyTimes="${KEY_TIMES}" keySplines="${SPLINES}" values="${w};${w};${r};${r};${w}"/>`;
+const showIn = (phase: 'wrong' | 'right') =>
+  morph('opacity', phase === 'wrong' ? '1' : '0', phase === 'wrong' ? '0' : '1');
+
+function frame(W: Svg, R: Svg) {
+  const minX = Math.min(W.minX, R.minX) - R.pad, minY = Math.min(W.minY, R.minY) - R.pad;
+  const w = Math.max(W.maxX, R.maxX) + R.pad - minX, h0 = Math.max(W.maxY, R.maxY) + R.pad - minY;
+  // reserve a strip along the top for the ✗/✓ badge so it never covers a label
+  const band = 11 * Math.max(w / 380, h0 / 210) * 1.8;
+  const h = h0 + band;
+  return { minX, minY: minY - band, w, h, fs: 11 * Math.max(w / 380, h / 210) };
+}
+
+/** Static drawing (used when reduced motion is on). */
+function still(R: Svg) {
+  const f = frame(R, R);
+  return `<svg viewBox="${n(f.minX)} ${n(f.minY)} ${n(f.w)} ${n(f.h)}" role="img" aria-label="${esc(R.label)}" class="posture" style="--fs:${n(f.fs)}px">${R.els.map((e) => elStr(e)).join('')}</svg>`;
+}
+
+/** Animate between two drawings with the same element structure. */
+function animate(W: Svg, R: Svg, wrongMsg: string) {
+  const f = frame(W, R);
+  const out: string[] = [];
+  const len = Math.max(W.els.length, R.els.length);
+  for (let i = 0; i < len; i++) {
+    const w = W.els[i], r = R.els[i];
+    if (w && r && w.tag === r.tag && w.a.class === r.a.class && (w.text ?? '') === (r.text ?? '')) {
+      let inner = '';
+      const base = { ...r.a };
+      for (const k of Object.keys(r.a)) if (k !== 'class' && w.a[k] !== undefined && w.a[k] !== r.a[k]) inner += morph(k, w.a[k], r.a[k]);
+      out.push(elStr({ ...r, a: base }, inner));
+    } else {
+      // differs in text or structure: cross-fade the two versions
+      if (w) out.push(elStr({ ...w, a: { ...w.a, class: `${w.a.class ?? ''}${w.tag === 'text' ? ' bad' : ''}`, opacity: '1' } }, showIn('wrong')));
+      if (r) out.push(elStr({ ...r, a: { ...r.a, opacity: '0' } }, showIn('right')));
+    }
   }
+  // status badge, top-left
+  const bx = f.minX + f.fs * 0.6, by = f.minY + f.fs * 1.3;
+  out.push(`<text x="${n(bx)}" y="${n(by)}" class="badge bad" opacity="1">✗ ${esc(wrongMsg)}${showIn('wrong')}</text>`);
+  out.push(`<text x="${n(bx)}" y="${n(by)}" class="badge good" opacity="0">✓ Right${showIn('right')}</text>`);
+  return `<svg viewBox="${n(f.minX)} ${n(f.minY)} ${n(f.w)} ${n(f.h)}" role="img" aria-label="${esc(R.label)}: ${esc(wrongMsg)}, then the right way" class="posture" style="--fs:${n(f.fs)}px">${out.join('')}</svg>`;
 }
 
 type Hi = 'seat' | 'back' | 'arms' | 'desk' | 'dist' | 'kb' | 'mouse' | 'mondist' | 'monh' | 'final';
 
-export function stepDiagram(L: Layout, id: string): string {
-  const hi = id as Hi;
+function draw(L: Layout, hi: Hi) {
   if (hi === 'kb' || hi === 'mouse') return topView(L, hi);
   if (hi === 'arms') return backView(L);
   return sideView(L, hi);
+}
+
+const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function stepDiagram(L: Layout, id: string): string {
+  const hi = id as Hi;
+  const R = draw(L, hi);
+  const wrong = wrongPose(L, hi);
+  if (!wrong || reduceMotion()) return still(R);
+  return animate(draw(wrong.L, hi), R, wrong.msg);
+}
+
+// ------------------------------------------------------------------ wrong poses
+// Each step shows the most common mistake, made by moving the furniture or body
+// away from the computed layout, then re-solving arms and legs so hands stay on
+// the keyboard and mouse and feet stay on the floor.
+const rad = (d: number) => (d * Math.PI) / 180;
+function angleAt(p: Vec3, a: Vec3, b: Vec3) {
+  const u = sub(a, p), w = sub(b, p);
+  const c = (u.x * w.x + u.y * w.y + u.z * w.z) / (Math.hypot(u.x, u.y, u.z) * Math.hypot(w.x, w.y, w.z));
+  return (Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI;
+}
+function move(W: Layout, keys: (keyof Layout)[], d: Vec3) {
+  for (const k of keys) { const p = W[k] as Vec3; (W as unknown as Record<string, Vec3>)[k] = add(p, d); }
+}
+const UPPER: (keyof Layout)[] = ['shoulder', 'shoulderL', 'shoulderR', 'eye'];
+const HIPS: (keyof Layout)[] = ['hip', 'hipL', 'hipR'];
+/** Tip the upper body forward (+) or back (−) about the hip. */
+function lean(W: Layout, deg: number) {
+  const c = Math.cos(rad(deg)), s = Math.sin(rad(deg));
+  for (const k of UPPER) {
+    const p = W[k] as Vec3;
+    const dy = p.y - W.hip.y, dz = p.z - W.hip.z;
+    (W as unknown as Record<string, Vec3>)[k] = v(p.x, W.hip.y + dy * c - dz * s, W.hip.z + dz * c + dy * s);
+  }
+}
+function solveArms(W: Layout) {
+  const b = W.body;
+  W.elbowL = solveTwoBone(W.shoulderL, W.wristL, b.upperArm, b.forearm, v(-0.35, -1, -0.25));
+  W.elbowR = solveTwoBone(W.shoulderR, W.wristR, b.upperArm, b.forearm, v(0.35, -1, -0.25));
+}
+function solveLegs(W: Layout) {
+  const b = W.body;
+  W.kneeL = solveTwoBone(W.hipL, W.ankleL, b.thigh, b.shank, v(0, 0.4, 1));
+  W.kneeR = solveTwoBone(W.hipR, W.ankleR, b.thigh, b.shank, v(0, 0.4, 1));
+}
+function refresh(W: Layout) {
+  const r = W.results;
+  r.seatHeight = W.seatH;
+  r.deskHeight = W.deskH;
+  r.armrestHeight = W.armrestH;
+  r.kneeAngle = angleAt(W.kneeR, W.hipR, W.ankleR);
+  r.hipAngle = angleAt(W.hip, W.shoulder, v(0, W.kneeR.y, W.kneeR.z));
+  r.elbowAngleL = angleAt(W.elbowL, W.shoulderL, W.wristL);
+  r.elbowAngleR = angleAt(W.elbowR, W.shoulderR, W.wristR);
+  r.monitorDistance = Math.hypot(W.screen.center.x - W.eye.x, W.screen.center.y - W.eye.y, W.screen.center.z - W.eye.z);
+}
+
+function wrongPose(L: Layout, hi: Hi): { L: Layout; msg: string } | null {
+  const W: Layout = structuredClone(L);
+  const H = W.body.H;
+  let msg = '';
+  switch (hi) {
+    case 'seat': {
+      const d = -10;
+      W.seatH += d; W.armrestH += d;
+      move(W, [...HIPS, ...UPPER], v(0, d, 0));
+      solveLegs(W); solveArms(W);
+      msg = 'Seat too low: knees above hips';
+      break;
+    }
+    case 'back':
+    case 'final': {
+      move(W, HIPS, v(0, -1.5, 7)); // hips slide forward
+      move(W, UPPER, v(0, -1.5, 7));
+      lean(W, 20);
+      move(W, ['eye'], v(0, -0.01 * H, 0.025 * H)); // head pokes forward
+      solveLegs(W); solveArms(W);
+      if (hi === 'final') { W.screen.center = add(W.screen.center, v(0, -14, 0)); W.screen.tilt = 0; }
+      msg = hi === 'final' ? 'Slumped, screen low' : 'Slumped: lower back off the support';
+      break;
+    }
+    case 'arms': {
+      W.armrestH += 9;
+      move(W, ['shoulderL', 'shoulderR', 'shoulder'], v(0, 4, 0));
+      move(W, ['elbowL', 'elbowR'], v(0, 8, 0));
+      msg = 'Armrests too high: shoulders shrug';
+      break;
+    }
+    case 'desk': {
+      const d = 9;
+      W.deskH += d;
+      move(W, ['wristL', 'wristR', 'mouse'], v(0, d, 0));
+      W.kb.wasd = add(W.kb.wasd, v(0, d, 0));
+      move(W, ['shoulderL', 'shoulderR', 'shoulder'], v(0, 3, 0));
+      solveArms(W);
+      msg = 'Desk too high: shoulders and wrists lift';
+      break;
+    }
+    case 'dist': {
+      const d = -14;
+      W.seatFrontZ += d;
+      move(W, [...HIPS, ...UPPER, 'kneeL', 'kneeR', 'ankleL', 'ankleR'], v(0, 0, d));
+      lean(W, 16);
+      solveArms(W);
+      W.results.chestToEdge += -d - 0.12 * H * Math.sin(rad(16));
+      msg = 'Too far back: reaching and leaning';
+      break;
+    }
+    case 'kb': {
+      W.kb.angle = 0;
+      W.kb.wasd = add(W.kb.wasd, v(7, 0, 0));
+      W.wristL = add(W.wristL, v(7, 0, 0));
+      W.results.wasdLeftOfCenter -= 7;
+      solveArms(W);
+      msg = 'Flat and central: blocks the mouse swing';
+      break;
+    }
+    case 'mouse': {
+      const d = 15;
+      W.mouse = add(W.mouse, v(d, 0, 0));
+      W.wristR = add(W.wristR, v(d, 0, 0));
+      W.results.handSeparation += d;
+      W.results.mouseRightOfCenter += d;
+      solveArms(W);
+      msg = 'Mouse too far out: shoulder strain';
+      break;
+    }
+    case 'mondist': {
+      const near = 36;
+      const c = W.screen.center, e = W.eye;
+      const k = near / Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z);
+      W.screen.center = add(e, scale(sub(c, e), k));
+      msg = 'Too close: HUD corners out of view';
+      break;
+    }
+    case 'monh': {
+      W.screen.center = add(W.screen.center, v(0, -16, 0));
+      W.screen.tilt = 0;
+      W.results.screenBottomAboveDesk -= 16;
+      W.results.monitorTilt = 0;
+      move(W, ['eye'], v(0, -0.012 * H, 0.02 * H)); // neck bends to look down
+      msg = 'Screen too low: neck bends down';
+      break;
+    }
+    default:
+      return null;
+  }
+  refresh(W);
+  return { L: W, msg };
 }
 
 // ------------------------------------------------------------------ side
@@ -161,7 +367,8 @@ function sideView(L: Layout, hi: Hi) {
     s.text(mb, `tilt ${Math.round(r.monitorTilt)}°`, 'lbl ang', 'start', 4, 6);
   }
   if (hi === 'final') s.text(L.hip, `${Math.round(r.hipAngle)}°`, 'lbl ang', 'start', 6, 8);
-  return s.render(8, 'Side view of your sitting posture');
+  s.pad = 8; s.label = 'Side view of your sitting posture';
+  return s;
 }
 
 // ------------------------------------------------------------------ top
@@ -185,10 +392,10 @@ function topView(L: Layout, hi: Hi) {
   s.line(v(xl, 0, desk), v(xr, 0, desk), 'edge');
   // pad + swipe zone
   s.poly([v(padL, 0, L.pad.center.z - L.pad.d / 2), v(padR, 0, L.pad.center.z - L.pad.d / 2), v(padR, 0, L.pad.center.z + L.pad.d / 2), v(padL, 0, L.pad.center.z + L.pad.d / 2)], 'pad');
-  if (hi === 'mouse') s.poly([v(L.mouse.x - L.swipeNeed, 0, L.mouse.z - 6.5), v(L.mouse.x, 0, L.mouse.z - 6.5), v(L.mouse.x, 0, L.mouse.z + 6.5), v(L.mouse.x - L.swipeNeed, 0, L.mouse.z + 6.5)], 'swipe');
+  s.poly([v(L.mouse.x - L.swipeNeed, 0, L.mouse.z - 6.5), v(L.mouse.x, 0, L.mouse.z - 6.5), v(L.mouse.x, 0, L.mouse.z + 6.5), v(L.mouse.x - L.swipeNeed, 0, L.mouse.z + 6.5)], 'swipe');
   s.poly(kbPts, `furn-fill${hi === 'kb' ? ' hi' : ''}`);
   // mouse
-  s.parts.push(`<ellipse cx="${n(L.mouse.x)}" cy="${n(-L.mouse.z)}" rx="3.2" ry="6" class="furn-fill${hi === 'mouse' ? ' hi' : ''}"/>`);
+  s.ellipse(L.mouse, 3.2, 6, `furn-fill${hi === 'mouse' ? ' hi' : ''}`);
 
   // shoulders, arms, head
   const sh = (p: Vec3) => v(p.x, 0, p.z);
@@ -206,16 +413,18 @@ function topView(L: Layout, hi: Hi) {
   if (hi === 'kb') {
     const kbFront = desk + r.kbFromEdge;
     s.dim(v(kb.wasd.x, 0, desk), v(kb.wasd.x, 0, kbFront), f(r.kbFromEdge), 'end', -4);
-    if (kb.angle) s.text(kbPts[2], `${Math.round(kb.angle)}°`, 'lbl ang', 'start', 3, 0);
+    s.text(kbPts[2], kb.angle ? `${Math.round(kb.angle)}°` : 'flat', 'lbl ang', 'start', 3, 0);
     s.dim(v(kb.wasd.x, 0, desk - 6), v(0, 0, desk - 6), f(r.wasdLeftOfCenter), 'middle', 0, 7);
   }
   if (hi === 'mouse') {
     s.dim(v(L.mouse.x + 8, 0, desk), v(L.mouse.x + 8, 0, L.mouse.z), f(r.mouseFromEdge), 'start', 3);
     const y = Math.max(L.mouse.z, ...kbPts.map((p) => p.z)) + 8;
+    s.fit(v(kb.wasd.x, 0, y + 9)); // room for the label above the line
     s.dim(v(kb.wasd.x, 0, y), v(L.mouse.x, 0, y), `hands ${f(r.handSeparation)}`, 'middle', 0, -5);
     s.text(v(L.mouse.x - L.swipeNeed / 2, 0, L.mouse.z - 6.5), '180° swing', 'lbl', 'middle', 0, 7);
   }
-  return s.render(6, 'Top view of your keyboard and mouse');
+  s.pad = 6; s.label = 'Top view of your keyboard and mouse';
+  return s;
 }
 
 // ------------------------------------------------------------------ back
@@ -257,5 +466,6 @@ function backView(L: Layout) {
   s.dim(v(x, 0, 0), v(x, L.armrestH, 0), f(r.armrestHeight), 'start', 3);
   s.line(v(-sw - 12, L.deskH, 0), v(sw + 12, L.deskH, 0), 'sight');
   s.text(v(-sw - 12, L.deskH, 0), 'desk top', 'lbl', 'end', -2, 2.5);
-  return s.render(8, 'View from behind: armrest height');
+  s.pad = 8; s.label = 'View from behind: armrest height';
+  return s;
 }

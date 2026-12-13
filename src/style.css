@@ -280,3 +280,6 @@ fieldset.quick { border-color: rgba(255, 156, 26, .45); background: linear-gradi
 .posture .lbl { font: 600 var(--fs) Inter, sans-serif; fill: #e8eef5; paint-order: stroke; stroke: #0e151d; stroke-width: calc(var(--fs) * .3); stroke-linejoin: round; }
 .posture .lbl.hi { fill: var(--orange); stroke: #0e151d !important; }
 .posture .lbl.ang { fill: var(--cyan); }
+.posture .badge { font: 700 calc(var(--fs) * 1.08) Inter, sans-serif; paint-order: stroke; stroke: #0e151d; stroke-width: calc(var(--fs) * .3); stroke-linejoin: round; }
+.posture .badge.bad, .posture .lbl.bad { fill: #ff6b6b; }
+.posture .badge.good { fill: var(--good); }
