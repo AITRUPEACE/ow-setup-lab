@@ -254,3 +254,29 @@ fieldset.quick { border-color: rgba(255, 156, 26, .45); background: linear-gradi
 .step-actions button:hover { border-color: var(--mute); }
 .scroll { overflow-x: auto; }
 @media (max-width: 600px) { .htable th, .htable td { padding: 6px 6px; font-size: 13px; } }
+
+/* ---------- posture diagrams ---------- */
+.step-fig { margin: 8px 0 6px; background: #0e151d; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.posture { display: block; width: 100%; height: 210px; }
+.posture .floor { stroke: #33475c; stroke-width: 1; }
+.posture .furn { stroke: #55677c; stroke-linecap: round; fill: none; }
+.posture .furn-fill { fill: #2a3542; stroke: #55677c; stroke-width: .8; }
+.posture .desk-top { fill: #1a232e; }
+.posture .pad { fill: #121820; stroke: #33475c; stroke-width: .6; }
+.posture .swipe { fill: rgba(255, 156, 26, .2); stroke: var(--orange); stroke-width: .6; stroke-dasharray: 2 1.5; }
+.posture .edge { stroke: var(--cyan); stroke-width: 1; stroke-dasharray: 3 2; }
+.posture .centre { stroke: #5c7088; stroke-width: .6; stroke-dasharray: 2 2; }
+.posture .body { stroke: #c8977a; stroke-linecap: round; fill: none; }
+.posture .body.shirt { stroke: #dfe5ec; }
+.posture .body.shoe { stroke: #e9e9e9; }
+.posture .body-fill { fill: #dfe5ec; }
+.posture .head { fill: #c8977a; stroke: #2a1f19; stroke-width: 1.2; }
+.posture .eye { fill: #111; }
+.posture .hi { stroke: var(--orange) !important; }
+.posture .furn-fill.hi, .posture .body-fill.hi { fill: rgba(255, 156, 26, .35); }
+.posture .furn.hi { stroke: var(--orange); }
+.posture .dim { stroke: #e8eef5; stroke-width: .7; }
+.posture .sight { stroke: var(--orange); stroke-width: .9; stroke-dasharray: 3 2; fill: none; }
+.posture .lbl { font: 600 var(--fs) Inter, sans-serif; fill: #e8eef5; paint-order: stroke; stroke: #0e151d; stroke-width: calc(var(--fs) * .3); stroke-linejoin: round; }
+.posture .lbl.hi { fill: var(--orange); stroke: #0e151d !important; }
+.posture .lbl.ang { fill: var(--cyan); }

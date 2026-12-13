@@ -3,6 +3,7 @@
 import type { Inputs, Layout } from './model';
 import type { ViewName } from './scene';
 import { fmtLen, load, save } from '../store';
+import { stepDiagram } from './diagram';
 
 const $ = (id: string) => document.getElementById(id)!;
 const deg = (x: number) => `${Math.round(x)}°`;
@@ -116,6 +117,7 @@ export function renderGuide(L: Layout, i: Inputs) {
     const isDone = done.has(s.id);
     return `<li class="step${isDone ? ' done' : ''}">
       <h3>${s.title} <b>${s.value}</b></h3>
+      <figure class="step-fig">${stepDiagram(L, s.id)}</figure>
       <p>${s.body}</p>
       <p class="check">${s.check}</p>
       <p class="fix">${s.fix}</p>
